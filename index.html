@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7662ad">
+<title>수업실연 추첨기</title>
+<style>
+:root{--purple:#7662ad;--deep:#493b78;--pale:#f1edfb;--bg:#faf9fd;--line:#e8e3f1;--muted:#777287}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#292638;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR","Apple SD Gothic Neo",sans-serif}
+main{width:min(100%,720px);margin:0 auto;padding:22px 16px 48px}
+header{background:linear-gradient(135deg,#eee9fb,#faf7ff);border:1px solid #e5def5;border-radius:24px;padding:24px 20px;margin-bottom:18px}
+.eyebrow{font-size:11px;letter-spacing:.12em;color:#786a9b;font-weight:800}
+h1{font-size:27px;margin:8px 0 6px;color:var(--deep)}
+.sub{color:#716b80;font-size:13px;line-height:1.6}
+.panel{background:white;border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0;box-shadow:0 4px 18px #33205a08}
+h2{font-size:17px;margin:0 0 13px}
+.person{border:1px solid var(--line);border-radius:15px;padding:13px;margin-top:11px}
+.person-title{font-weight:800;font-size:14px;margin-bottom:9px}
+label{display:block;font-size:12px;color:var(--muted);margin:9px 0 5px}
+input[type=text]{width:100%;min-width:0;border:1px solid #ddd7e9;border-radius:11px;padding:12px;font-size:16px;background:#fff;color:#292638;outline:none}
+input:focus{border-color:var(--purple);box-shadow:0 0 0 3px #7662ad18}
+.units{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.hint{font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 12px}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.check{display:flex;align-items:center;gap:9px;background:#faf9fd;border:1px solid var(--line);padding:11px;border-radius:12px;font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--purple);flex:none}
+button{border:0;border-radius:14px;padding:14px 16px;font-size:15px;font-weight:800;cursor:pointer}
+.primary{width:100%;background:var(--purple);color:white;box-shadow:0 5px 14px #7662ad30}
+.secondary{background:var(--pale);color:var(--deep)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.result-card{background:#faf9fd;border:1px solid var(--line);border-radius:15px;padding:14px;margin-top:10px}
+.result-name{font-weight:850;font-size:18px;color:var(--deep);margin-bottom:10px}
+.result-units{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.unitbox{background:white;border:1px solid var(--line);border-radius:12px;text-align:center;padding:13px 5px}
+.unitbox small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+.unitbox strong{font-size:18px;color:var(--purple);overflow-wrap:anywhere}
+.countrow{display:flex;justify-content:space-between;align-items:center;padding:9px 2px;border-bottom:1px solid #f0edf5;font-size:14px}
+.pill{font-size:11px;font-weight:800;border-radius:99px;padding:5px 9px;background:#e9f6ee;color:#287545}
+.error{display:none;background:#fff0f0;color:#a52e39;border-radius:12px;padding:12px;font-size:13px;line-height:1.5;margin-top:12px}
+footer{text-align:center;color:#9993a5;font-size:11px;line-height:1.6;padding:12px}
+@media(min-width:600px){main{padding-top:32px}.units{gap:10px}.person{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="eyebrow">TEACHING DEMO RANDOMIZER</div>
+ <h1>수업실연 추첨기 🎲</h1>
+ <div class="sub">선생님별 준비 단원을 설정하고, 원하는 단원의 중복 횟수를 지정해 추첨해 보세요.</div>
+</header>
+
+<section class="panel">
+ <h2>① 선생님 및 준비 단원</h2>
+ <div id="people"></div>
+</section>
+
+<section class="panel">
+ <h2>② 두 번 배정하고 싶은 단원</h2>
+ <p class="hint">선택한 단원은 정확히 2번 배정돼요. 선택하지 않은 단원도 최대 2번까지 나올 수 있어요.</p>
+ <div id="preferred" class="checks"></div>
+</section>
+
+<section class="panel">
+ <button class="primary" id="draw">🎲 랜덤 추첨하기</button>
+ <div id="error" class="error" role="alert"></div>
+</section>
+
+<section class="panel" id="resultPanel" hidden>
+ <h2>③ 추첨 결과</h2>
+ <div id="results"></div>
+ <h2 style="margin-top:20px">④ 단원별 배정 횟수</h2>
+ <div id="counts"></div>
+ <div class="actions">
+  <button class="secondary" id="again">↻ 다시 뽑기</button>
+  <button class="secondary" id="copy">결과 복사</button>
+ </div>
+</section>
+<footer>입력한 설정은 이 기기의 브라우저에 저장됩니다.<br>다른 기기와 자동으로 동기화되지는 않습니다.</footer>
+</main>
+<script>
+const defaults = {
+ people:["은진T","민지T","효은T"],
+ prepared:[["1단원","2단원","3단원"],["2단원","3단원","4단원"],["3단원","4단원","1단원"]],
+ preferred:[]
+};
+let state = load();
+let lastResult = null;
+function load(){
+ try{
+  const saved=JSON.parse(localStorage.getItem("classDemoDrawMobile"));
+  if(saved && Array.isArray(saved.people) && Array.isArray(saved.prepared)) return saved;
+ }catch(e){}
+ return JSON.parse(JSON.stringify(defaults));
+}
+function save(){try{localStorage.setItem("classDemoDrawMobile",JSON.stringify(state));}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function units(){return [...new Set(state.prepared.flat().map(x=>x.trim()).filter(Boolean))];}
+function renderPeople(){
+ const root=document.getElementById("people");
+ root.innerHTML=state.people.map((name,i)=>`
+ <div class="person">
+  <div class="person-title">시연자 ${i+1}</div>
+  <label for="person${i}">선생님 이름</label>
+  <input type="text" id="person${i}" value="${esc(name)}" autocomplete="off">
+  <label>준비한 단원 3개</label>
+  <div class="units">${state.prepared[i].map((u,j)=>`<input type="text" aria-label="${i+1}번 시연자 ${j+1}번째 준비 단원" id="unit${i}_${j}" value="${esc(u)}" autocomplete="off">`).join("")}</div>
+ </div>`).join("");
+ state.people.forEach((_,i)=>{
+  document.getElementById(`person${i}`).addEventListener("input",e=>{state.people[i]=e.target.value;save();});
+  state.prepared[i].forEach((_,j)=>document.getElementById(`unit${i}_${j}`).addEventListener("input",e=>{
+   state.prepared[i][j]=e.target.value;state.preferred=state.preferred.filter(x=>units().includes(x));save();renderPreferred();clearResult();
+  }));
+ });
+}
+function renderPreferred(){
+ const root=document.getElementById("preferred");
+ root.innerHTML=units().map(u=>`<label class="check"><input type="checkbox" value="${esc(u)}" ${state.preferred.includes(u)?"checked":""}><span>${esc(u)}를 2번 배정</span></label>`).join("") || '<p class="hint">준비 단원을 먼저 입력해 주세요.</p>';
+ root.querySelectorAll("input").forEach(el=>el.addEventListener("change",()=>{
+  state.preferred=el.checked?[...state.preferred,el.value]:state.preferred.filter(x=>x!==el.value);save();clearResult();
+ }));
+}
+function clearResult(){lastResult=null;document.getElementById("resultPanel").hidden=true;document.getElementById("error").style.display="none";}
+function draw(){
+ state.people=state.people.map(x=>x.trim());
+ state.prepared=state.prepared.map(r=>r.map(x=>x.trim()));
+ if(state.people.some(x=>!x)||state.prepared.some(r=>r.some(x=>!x))){
+  showError("이름과 준비 단원을 모두 입력해 주세요.");return;
+ }
+ const options=state.prepared.map(r=>[[r[0],r[1]],[r[0],r[2]],[r[1],r[2]]]);
+ const valid=[];
+ for(const a of options[0])for(const b of options[1])for(const c of options[2]){
+  const selection=[a,b,c],all=selection.flat(),counts={};
+  all.forEach(x=>counts[x]=(counts[x]||0)+1);
+  if(Object.values(counts).every(n=>n<=2)&&Object.keys(counts).length>=3&&state.preferred.every(u=>counts[u]===2))valid.push(selection);
+ }
+ if(!valid.length){showError("현재 설정으로는 조건을 만족하는 조합이 없어요. 중복 희망 단원을 줄이거나 준비 단원을 확인해 주세요.");return;}
+ lastResult=valid[Math.floor(Math.random()*valid.length)];
+ document.getElementById("error").style.display="none";
+ renderResult();save();
+}
+function showError(msg){const e=document.getElementById("error");e.textContent=msg;e.style.display="block";document.getElementById("resultPanel").hidden=true;}
+function renderResult(){
+ const results=document.getElementById("results");
+ results.innerHTML=lastResult.map((r,i)=>`<div class="result-card"><div class="result-name">${esc(state.people[i])}</div><div class="result-units">${r.map((u,j)=>`<div class="unitbox"><small>${j+1}번째 시연</small><strong>${esc(u)}</strong></div>`).join("")}</div></div>`).join("");
+ const counts={};lastResult.flat().forEach(x=>counts[x]=(counts[x]||0)+1);
+ document.getElementById("counts").innerHTML=Object.entries(counts).sort((a,b)=>a[0].localeCompare(b[0],"ko",{numeric:true})).map(([u,n])=>`<div class="countrow"><strong>${esc(u)}</strong><span>${n}회　<span class="pill">${state.preferred.includes(u)?"희망 반영":"조건 충족"}</span></span></div>`).join("");
+ document.getElementById("resultPanel").hidden=false;
+}
+document.getElementById("draw").addEventListener("click",draw);
+document.getElementById("again").addEventListener("click",draw);
+document.getElementById("copy").addEventListener("click",async()=>{
+ if(!lastResult)return;
+ const txt=lastResult.map((r,i)=>`${state.people[i]}: ${r.join(", ")}`).join("\n");
+ try{await navigator.clipboard.writeText(txt);document.getElementById("copy").textContent="복사 완료!";setTimeout(()=>document.getElementById("copy").textContent="결과 복사",1500);}
+ catch(e){const t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();document.getElementById("copy").textContent="복사 완료!";}
+});
+renderPeople();renderPreferred();
+</script>
+</body>
+</html>
